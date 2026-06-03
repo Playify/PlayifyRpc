@@ -1,11 +1,10 @@
 using JetBrains.Annotations;
-using PlayifyRpc.Internal;
 using PlayifyRpc.Internal.Data;
 using PlayifyRpc.Types;
 using PlayifyRpc.Types.Invokers;
 using PlayifyUtility.Loggers;
 
-namespace PlayifyRpc.Connections;
+namespace PlayifyRpc.Server.Connections;
 
 [UsedImplicitly(ImplicitUseTargetFlags.Members)]
 internal class ServerInvoker(ServerConnection connection):TypeInvoker{
@@ -43,11 +42,11 @@ internal class ServerInvoker(ServerConnection connection):TypeInvoker{
 	public void Unregister(params string[] types)=>connection.Unregister(types,true);
 
 	[RpcNamed("E")]//RpcObject.Exists
-	public static bool CheckType(string type)=>RpcServer.CheckType(type);
+	public bool CheckType(string type)=>connection.Server.Exists(type);
 
 	[RpcNamed("c")]//FunctionCallContext.GetCaller
 	public string GetCaller(int callId)=>connection.GetCaller(callId);
 
 	[RpcNamed("L")]//ServerLogger.LogLevel
-	public void LogLevel(Logger.LogLevel level,params RpcDataPrimitive[] args)=>connection.Logger.Log(level,RpcLogger.ReceiveLog(connection.PrettyName,level,args));
+	public void LogLevel(Logger.LogLevel level,params RpcDataPrimitive[] args)=>connection.Logger.Log(level,connection.Server.ReceiveLog(connection.PrettyName,level,args));
 }

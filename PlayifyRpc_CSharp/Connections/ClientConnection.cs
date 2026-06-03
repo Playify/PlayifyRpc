@@ -57,13 +57,8 @@ internal abstract class ClientConnection:AnyConnection,IAsyncDisposable{
 	}
 	#endregion
 
-	private readonly ConcurrentDictionary<int,PendingCallRawData> _activeRequests=new();
+	internal readonly ConcurrentDictionary<int,PendingCallRawData> _activeRequests=new();
 	private readonly ConcurrentDictionary<int,FunctionCallContext> _currentlyExecuting=new();
-
-	internal void SendCall(int callId,PendingCallRawData call,DataOutputBuff buff){
-		_activeRequests.TryAdd(callId,call);
-		SendRaw(buff).Catch(call.Reject);
-	}
 
 	protected override void RespondedToCallId(int callId){
 		_currentlyExecuting.TryRemove(callId,out _);
@@ -107,7 +102,7 @@ internal abstract class ClientConnection:AnyConnection,IAsyncDisposable{
 					_currentlyExecuting.TryAdd(callId,context);
 
 					try{
-						var result=await Invoker.RunAndAwait(ctx=>local.Invoke(type,method,args,ctx),context,type,method,args)
+						var result=await Invoker.RunAndAwait(local.Invoke,context)
 						                        .ConfigureAwait(false);
 						tcs.TrySetResult(result);
 						await Resolve(callId,result);

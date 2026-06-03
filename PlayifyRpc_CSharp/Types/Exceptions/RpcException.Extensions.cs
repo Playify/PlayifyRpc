@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text;
 using PlayifyRpc.Internal;
 using PlayifyRpc.Internal.Data;
+using PlayifyRpc.Server;
 using PlayifyRpc.Types.Data.Objects;
 using PlayifyRpc.Types.Functions;
 using PlayifyRpc.Types.Invokers;
@@ -19,8 +20,7 @@ public partial class RpcException{
 		$"{typeof(RpcInvoker).FullName}.",//everything from RpcInvoker type
 		$"{typeof(PendingCall).FullName}.{nameof(PendingCall.ToTask)}(",
 		$"{typeof(Evaluate).FullName}.",//everything from Evaluate type
-		$"{typeof(RpcWebServer).FullName}.{nameof(RpcWebServer.HandleRequest)}(",
-		$"{typeof(RpcWebServer).FullName}.{nameof(RpcWebServer.HandleWebCall)}(",
+		$"{typeof(RpcWebServer).FullName}.",
 		$"{typeof(RpcDataPrimitive).FullName}.",
 		$"{typeof(RpcDataObject).FullName}.",
 	];
@@ -86,6 +86,7 @@ public partial class RpcException{
 		return this;
 	}
 
+	public RpcException Append(FunctionCallContext ctx)=>Append(ctx.Type,ctx.Method,ctx.Args);
 	public RpcException Append(string? type,string? method,RpcDataPrimitive[]? args){
 		Freeze();
 		_stackTrace+="\n\trpc "+

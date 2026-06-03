@@ -1,21 +1,21 @@
-using PlayifyRpc.Connections;
 using PlayifyRpc.Internal.Data;
+using PlayifyRpc.Server.Connections;
 using PlayifyRpc.Types.Data.Objects;
 using PlayifyRpc.Types.Functions;
 using PlayifyRpc.Utils;
 using PlayifyUtility.Streams.Data;
 
-namespace PlayifyRpc.Internal;
+namespace PlayifyRpc.Server;
 
-internal static class ListenAllCalls{
-	private static readonly RpcListenerSet Listening=[];
+internal class ListenAllCalls{
+	private readonly RpcListenerSet _listening=[];
 
-	internal static async Task Listen(FunctionCallContext ctx){
-		using var _=Listening.Add(ctx);
+	internal async Task Listen(FunctionCallContext ctx){
+		using var _=_listening.Add(ctx);
 		await ctx.TaskRaw;
 	}
 
-	internal static void Broadcast(ServerConnection respondTo,string? type,DataInputBuff data)=>Listening.SendLazySingle(()=>{
+	internal void Broadcast(ServerConnection respondTo,string? type,DataInputBuff data)=>_listening.SendLazySingle(()=>{
 		var clone=data.Clone();
 
 		var method=clone.ReadString();
@@ -42,7 +42,7 @@ internal static class ListenAllCalls{
 		return msg;
 	});
 
-	internal static void Broadcast(string? type,string? method,RpcDataPrimitive[] args)=>Listening.SendLazySingle(()=>{
+	internal void Broadcast(string? type,string? method,RpcDataPrimitive[] args)=>_listening.SendLazySingle(()=>{
 		var buff=new DataOutputBuff();
 
 		var msg=new StringMap{

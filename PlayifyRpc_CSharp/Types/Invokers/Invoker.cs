@@ -8,15 +8,13 @@ namespace PlayifyRpc.Types.Invokers;
 
 [PublicAPI]
 public abstract partial class Invoker{
-	private static readonly ThreadLocal<string?> MetaCallType=new();
 	private static readonly ConcurrentDictionary<string,RpcInvoker.MethodCandidate> MetaCache=new();
 
-	protected internal Task<RpcDataPrimitive> Invoke(string? type,string? method,RpcDataPrimitive[] args,FunctionCallContext ctx){
-		if(method!=null) return DynamicInvoke(type,method,args,ctx);
+	protected internal Task<RpcDataPrimitive> Invoke(FunctionCallContext ctx){
+		if(ctx.Method!=null) return DynamicInvoke(ctx.Type,ctx.Method,ctx.Args??[],ctx);
+		if(ctx.Args==null) throw new RpcMetaMethodNotFoundException(null,null);
 
-		var meta=args.Length<1?null:args[0].To<string>();
-
-		MetaCallType.Value=type;
+		var meta=ctx.Args.Length<1?null:ctx.Args[0].To<string>();
 
 		//Meta calls, using null as method
 		var candidate=MetaCache.GetOrAdd(meta??"",_=>
@@ -25,14 +23,14 @@ public abstract partial class Invoker{
 						           "M"=>GetMethods,
 						           "S"=>GetMethodSignaturesBase,
 						           "V"=>GetRpcVersion,
-						           _=>throw new RpcMetaMethodNotFoundException(type,meta),
-					           })).Method)??throw new RpcMetaMethodNotFoundException(type,meta));
+						           _=>throw new RpcMetaMethodNotFoundException(ctx.Type,meta),
+					           })).Method)??throw new RpcMetaMethodNotFoundException(ctx.Type,meta));
 
-		return RpcInvoker.InvokeThrow(this,[candidate],args.Skip(1).ToArray(),msg=>new RpcMetaMethodNotFoundException(type,meta,msg),ctx);
+		return RpcInvoker.InvokeThrow(this,[candidate],ctx.Args.Skip(1).ToArray(),msg=>new RpcMetaMethodNotFoundException(ctx.Type,meta,msg),ctx);
 	}
 
-	protected ValueTask<(string[] arguments,string returns)[]> GetMethodSignaturesBase(string? method,ProgrammingLanguage lang=ProgrammingLanguage.CSharp){
-		if(method!=null) return GetMethodSignatures(MetaCallType.Value,method,lang);
+	protected ValueTask<(string[] arguments,string returns)[]> GetMethodSignaturesBase(FunctionCallContext ctx,string? method,ProgrammingLanguage lang=ProgrammingLanguage.CSharp){
+		if(method!=null) return GetMethodSignatures(ctx.Type,method,lang);
 		return new ValueTask<(string[] arguments,string returns)[]>([
 			..RpcTypeStringifier.MethodSignatures(GetMethods,lang,"M"),
 			..RpcTypeStringifier.MethodSignatures(GetMethodSignaturesBase,lang,"S"),

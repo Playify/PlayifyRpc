@@ -1,6 +1,7 @@
 using JetBrains.Annotations;
 using PlayifyRpc.Internal;
 using PlayifyRpc.Internal.Data;
+using PlayifyRpc.Server;
 using PlayifyRpc.Types.Functions;
 using PlayifyRpc.Types.Invokers;
 
@@ -24,6 +25,8 @@ public readonly struct RpcFunction(string type,string method):IEquatable<RpcFunc
 
 	public async Task<(string[] parameters,string returns)[]> GetSignatures(ProgrammingLanguage lang=ProgrammingLanguage.CSharp)=>
 		await Invoker.CallFunction<(string[] parameters,string returns)[]>(Type,null,"S",Method,lang);
+	internal async Task<(string[] parameters,string returns)[]> GetSignatures(RpcServer server,ProgrammingLanguage lang=ProgrammingLanguage.CSharp)=>
+		await server.CallFunction<(string[] parameters,string returns)[]>(Type,null,"S",Method,lang);
 
 
 	public static RpcFunction RegisterFunction(Delegate func,string? name=null){

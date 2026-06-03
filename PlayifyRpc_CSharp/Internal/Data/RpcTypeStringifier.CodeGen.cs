@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text;
+using PlayifyRpc.Server;
 using PlayifyRpc.Types;
 using PlayifyUtility.Jsons;
 using PlayifyUtility.Utils;
@@ -10,11 +11,11 @@ namespace PlayifyRpc.Internal.Data;
 public static partial class RpcTypeStringifier{
 
 	#region Method
-	public static string GenerateMethod(Delegate method,ProgrammingLanguage lang)=>GenerateMethod(method.Method,lang);
+	private static string GenerateMethod(Delegate method,ProgrammingLanguage lang)=>GenerateMethod(method.Method,lang);
 
-	public static string GenerateMethod(MethodInfo method,ProgrammingLanguage lang)=>GenerateMethod(method.GetCustomAttribute<RpcNamedAttribute>()?.Name??method.Name,MethodSignatures(method,lang),lang);
+	private static string GenerateMethod(MethodInfo method,ProgrammingLanguage lang)=>GenerateMethod(method.GetCustomAttribute<RpcNamedAttribute>()?.Name??method.Name,MethodSignatures(method,lang),lang);
 
-	public static async Task<string> GenerateMethod(RpcFunction function,ProgrammingLanguage lang)=>GenerateMethod(function.Method,await function.GetSignatures(lang switch{
+	private static async Task<string> GenerateMethod(RpcServer server,RpcFunction function,ProgrammingLanguage lang)=>GenerateMethod(function.Method,await function.GetSignatures(server,lang switch{
 		ProgrammingLanguage.JavaScript=>ProgrammingLanguage.TypeScript,
 		_=>lang,
 	}),lang);
@@ -77,10 +78,10 @@ public static partial class RpcTypeStringifier{
 
 
 	#region Class
-	public static async Task<string> GenerateClass(RpcObject obj,ProgrammingLanguage lang)
-		=>GenerateClass(obj.Type,await Task.WhenAll((await obj.GetFunctions()).Select(func=>GenerateMethod(func,lang))),lang);
+	internal static async Task<string> GenerateClass(RpcServer server,RpcObject obj,ProgrammingLanguage lang)
+		=>GenerateClass(obj.Type,await Task.WhenAll((await obj.GetFunctions(server)).Select(func=>GenerateMethod(server,func,lang))),lang);
 
-	public static string GenerateClass(string name,string[] methods,ProgrammingLanguage lang){
+	private static string GenerateClass(string name,string[] methods,ProgrammingLanguage lang){
 		var methodsCombined=methods
 		                    .Join("\n")
 		                    .Replace("\r","")//Theoretically, no \r should occur

@@ -44,7 +44,7 @@ public static partial class Rpc{
 	public static PendingCall<T> CallFunction<T>(string type,string method,params object?[] args)=>Invoker.CallFunction<T>(type,method,args);
 	public static PendingCall<RpcDataPrimitive> CallFunctionRaw(string type,string method,RpcDataPrimitive[] args)=>Invoker.CallFunctionRaw(type,method,args);
 
-	public static Task<string> EvalString(string expression,bool pretty=true)=>Evaluate.EvalString(expression,pretty);
-	public static async Task<RpcDataPrimitive> EvalObject(string expression)=>await Evaluate.EvalObject(expression);
-	public static async Task<T?> EvalObject<T>(string expression)=>(await Evaluate.EvalObject(expression)).To<T>();
+	public static async Task<string> EvalString(string expression,bool pretty=true)=>(await Evaluate.EvalObject(expression)).ToString(pretty);
+	public static PendingCall<RpcDataPrimitive> EvalObject(string expression)=>Evaluate.EvalObject(expression);
+	public static PendingCall<T> EvalObject<T>(string expression)=>Evaluate.EvalObject(expression).Cast<T>();
 }

@@ -1,7 +1,7 @@
 using System.Net;
 using PlayifyUtility.Jsons;
 
-namespace PlayifyRpc;
+namespace PlayifyRpc.Server;
 
 public partial class RpcWebServer{
 	public static JsonObject ParseQueryString(string value){

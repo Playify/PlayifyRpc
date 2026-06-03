@@ -101,12 +101,6 @@
 		<Compile Update="Internal\Data\RpcDataPrimitive.Parse.cs">
 			<DependentUpon>RpcDataPrimitive.cs</DependentUpon>
 		</Compile>
-		<Compile Update="RpcWebServer.MimeTypes.cs">
-			<DependentUpon>RpcWebServer.cs</DependentUpon>
-		</Compile>
-		<Compile Update="RpcWebServer.Console.cs">
-			<DependentUpon>RpcWebServer.cs</DependentUpon>
-		</Compile>
 		<None Remove="SourceGenerator.pdb" />
 		<None Remove="SourceGenerator.deps.json" />
 		<Compile Update="Internal\Data\RpcTypeStringifier.CodeGen.cs">
@@ -117,6 +111,12 @@
 		</Compile>
 		<Compile Update="Internal\Data\RpcInvoker.MethodCandidate.cs">
 			<DependentUpon>RpcInvoker.cs</DependentUpon>
+		</Compile>
+		<Compile Update="Server\RpcServer.Types.cs">
+		  <DependentUpon>RpcServer.cs</DependentUpon>
+		</Compile>
+		<Compile Update="Server\RpcServer.CallFunction.cs">
+		  <DependentUpon>RpcServer.cs</DependentUpon>
 		</Compile>
 	</ItemGroup>
 

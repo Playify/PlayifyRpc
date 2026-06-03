@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using JetBrains.Annotations;
 using PlayifyRpc.Internal;
 using PlayifyRpc.Internal.Data;
+using PlayifyRpc.Server;
 using PlayifyRpc.Types.Functions;
 using PlayifyRpc.Types.Invokers;
 using PlayifyUtility.Jsons;
@@ -20,8 +21,14 @@ public readonly struct RpcObject(string type):IDynamicMetaObjectProvider,IEquata
 	public PendingCall<RpcDataPrimitive> CallFunctionRaw(string name,RpcDataPrimitive[] args)=>Rpc.CallFunctionRaw(Type,name,args);
 
 	public Task<string[]> GetMethods()=>Invoker.CallFunction<string[]>(Type,null,"M");
+	internal Task<string[]> GetMethods(RpcServer server)=>server.CallFunction<string[]>(Type,null,"M");
+	
 	public async Task<RpcFunction[]> GetFunctions()=>(await GetMethods()).Select(GetFunction).ToArray();
+	internal async Task<RpcFunction[]> GetFunctions(RpcServer server)=>(await GetMethods(server)).Select(GetFunction).ToArray();
+	
 	public Task<string> GetRpcVersion()=>Invoker.CallFunction<string>(Type,null,"V");
+	internal Task<string> GetRpcVersion(RpcServer server)=>server.CallFunction<string>(Type,null,"V");
+	
 	public Task<bool> Exists()=>Invoker.CallFunction<bool>(null,"E",Type);
 
 	public bool RegisteredLocally=>RegisteredTypes.Registered.ContainsKey(Type);

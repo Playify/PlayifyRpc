@@ -1,5 +1,5 @@
 using System.Net;
-using PlayifyRpc;
+using PlayifyRpc.Server;
 using PlayifyRpc.Types.Exceptions;
 using PlayifyUtility.Utils.Extensions;
 

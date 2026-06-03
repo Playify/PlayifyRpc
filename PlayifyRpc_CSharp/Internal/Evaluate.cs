@@ -1,5 +1,7 @@
 using PlayifyRpc.Internal.Data;
+using PlayifyRpc.Server;
 using PlayifyRpc.Types.Exceptions;
+using PlayifyRpc.Types.Functions;
 using PlayifyRpc.Types.Invokers;
 
 namespace PlayifyRpc.Internal;
@@ -16,9 +18,9 @@ namespace PlayifyRpc.Internal;
  * arguments should be Json
  */
 internal static class Evaluate{
-	private static async Task<RpcDataPrimitive> ToPrimitiveAsync<T>(Task<T> task)=>RpcDataPrimitive.From(await task);
-
-	internal static async Task<Task<RpcDataPrimitive>> Eval(string expression,Func<Task<string>>? postArgsProvider=null,bool isFromRequest=false,IEnumerable<RpcDataPrimitive>? appendArgs=null){
+	
+	internal static async Task<(string? type,string? method,RpcDataPrimitive[] args)> Eval(string expression,
+		Func<Task<string>>? postArgsProvider=null,bool isFromRequest=false,IEnumerable<RpcDataPrimitive>? appendArgs=null){
 		appendArgs??=[];
 		//Try to use postArgs if expression is not available
 		if(expression==""&&postArgsProvider!=null){
@@ -42,7 +44,7 @@ internal static class Evaluate{
 			if(!array[1].TryTo<string>(out var methodFromArray)) throw new RpcEvalException("Error getting method from expression array");
 
 			if(typeFromArray==null) throw new NullReferenceException("Type is null");
-			return Invoker.CallFunctionRaw(typeFromArray,methodFromArray,array.Skip(2).Concat(appendArgs).ToArray());
+			return (typeFromArray,methodFromArray,array.Skip(2).Concat(appendArgs).ToArray());
 		}
 
 		var bracket=expression.IndexOf('(');
@@ -50,21 +52,24 @@ internal static class Evaluate{
 			if(isFromRequest&&expression.Contains('/')) throw new RpcEvalException("Type or name should not contain a '/', as it would interfere with URL parameters like /void or /pretty");
 
 			if(expression.Length==0)//postArgs already handled
-				return ToPrimitiveAsync(Rpc.GetAllTypes());
+				return ("Rpc",nameof(Rpc.GetAllTypes),[]);
 			if(expression[expression.Length-1]=='.')
 				if(postArgsProvider!=null) throw new RpcEvalException("Can't use POST data for this");
 				else
-					return ToPrimitiveAsync(Rpc.CreateObject(expression.Substring(0,expression.Length-1)).GetMethods());
+					return (expression.Substring(0,expression.Length-1),null,[new RpcDataPrimitive("M")]);//RpcObject.GetMethods
 			if(expression[expression.Length-1]=='?')
 				if(postArgsProvider!=null) throw new RpcEvalException("Can't use POST data for this");
 				else
-					return ToPrimitiveAsync(Rpc.CreateObject(expression.Substring(0,expression.Length-1)).Exists());
+					return (expression.Substring(0,expression.Length-1),null,[new RpcDataPrimitive("E")]);//RpcObject.Exists
 
 			var dotPos=expression.LastIndexOf('.');
 			if(dotPos==-1) throw new RpcEvalException("No opening bracket");
 
 			if(postArgsProvider==null)
-				return ToPrimitiveAsync(Rpc.CreateFunction(expression.Substring(0,dotPos),expression.Substring(dotPos+1)).GetSignatures());
+				return (expression.Substring(0,dotPos),null,[
+						       new RpcDataPrimitive("S"),
+						       new RpcDataPrimitive(expression.Substring(dotPos+1)),
+					       ]);//RpcFunction.GetSignatures
 
 			var postArgs=(await postArgsProvider()).Trim();
 			if(postArgs.Length==0||postArgs[0]!='['||postArgs[postArgs.Length-1]!=']')
@@ -102,9 +107,17 @@ internal static class Evaluate{
 				} else throw new RpcEvalException("Error parsing arguments");
 			args.Add(obj.Value);
 		}
-		return Invoker.CallFunctionRaw(type,method,args.Concat(appendArgs).ToArray());
+		return (type,method,args.Concat(appendArgs).ToArray());
 	}
 
-	internal static async Task<RpcDataPrimitive> EvalObject(string expression)=>await await Eval(expression);
-	internal static async Task<string> EvalString(string expression,bool pretty)=>(await await Eval(expression)).ToString(pretty);
+	internal static PendingCall<RpcDataPrimitive> EvalObject(string expression)=>Invoker.CallLocal(ctx=>EvalObject(ctx,expression));
+
+	internal static async Task<RpcDataPrimitive> EvalObject(FunctionCallContext ctx,string expression){
+		var (type,method,args)=await Eval(expression);
+		return await Invoker.CallFunctionRaw(type,method,args).Pipe(ctx);
+	}
+	internal static async Task<RpcDataPrimitive> EvalObject(RpcServer server,FunctionCallContext ctx,string expression){
+		var (type,method,args)=await Eval(expression);
+		return await server.CallFunctionRaw(type,method,args).Pipe(ctx);
+	}
 }

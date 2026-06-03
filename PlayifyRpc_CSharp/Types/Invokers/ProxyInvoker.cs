@@ -19,12 +19,14 @@ public class ProxyInvoker:Invoker{
 
 	protected override async Task<RpcDataPrimitive> DynamicInvoke(string? type,string method,RpcDataPrimitive[] args,FunctionCallContext ctx){
 		try{
-			return await (await _object()).CallFunctionRaw(method,args).AsForwarded(ctx);
+			return await (await _object()).CallFunctionRaw(method,args).Pipe(ctx);
 		} catch(Exception e){
 			throw RpcException.WrapAndFreeze(e);
 		}
 	}
 
 	protected override async ValueTask<string[]> GetMethods()=>await (await _object()).GetMethods();
+	protected override async ValueTask<string> GetRpcVersion()=>await (await _object()).GetRpcVersion();
+
 	protected override async ValueTask<(string[] parameters,string returns)[]> GetMethodSignatures(string? type,string method,ProgrammingLanguage lang)=>await (await _object()).GetFunction(method).GetSignatures(lang);
 }

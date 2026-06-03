@@ -1,9 +1,8 @@
 using System.Net;
 using System.Text;
-using JetBrains.Annotations;
-using PlayifyRpc.Connections;
 using PlayifyRpc.Internal;
 using PlayifyRpc.Internal.Data;
+using PlayifyRpc.Server.Connections;
 using PlayifyRpc.Types.Data.Objects;
 using PlayifyUtility.HelperClasses;
 using PlayifyUtility.Utils.Extensions;
@@ -11,44 +10,28 @@ using PlayifyUtility.Web;
 using PlayifyUtility.Web.Multipart;
 using PlayifyUtility.Web.Utils;
 
-namespace PlayifyRpc;
+namespace PlayifyRpc.Server;
 
 public partial class RpcWebServer:WebBase{
+	
+	private static readonly Dictionary<string,RpcServer> RegisteredServers=new();
+	private static string _rpcJs="rpc.js";
+	
 	public override bool HandleIllegalRequests=>false;
 
-	private readonly string _rpcJs;
-	private readonly string? _rpcToken;
+	public static async Task RunWebServer(IPEndPoint endPoint)=>await new RpcWebServer().RunHttp(endPoint);
 
-	private RpcWebServer(string rpcJs,string? rpcToken){
-		_rpcJs=rpcJs;
-		_rpcToken=rpcToken;
-	}
-
-
-	[PublicAPI]
-	public static async Task RunWebServer(IPEndPoint endPoint,string rpcJs="rpc.js",string? rpcToken=null){
-		var server=new RpcWebServer(rpcJs,rpcToken);
-		var task=server.RunHttp(endPoint);
-		_=ServerConnectionLoopbackClient.Connect().Catch(Rpc.Logger.Error);
-		await task;
-	}
-
-	protected override Task HandleRequest(WebSession session)=>HandleRequest(session,_rpcJs,_rpcToken);
-
-	[PublicAPI]
-	public static async Task HandleRequest(WebSession session,string rpcJs,string? rpcToken){
+	protected override async Task HandleRequest(WebSession session){
 		//Handle token
-		if(!string.IsNullOrEmpty(rpcToken)){
-			var s=session.Cookies.Get("RPC_TOKEN")??"";
-			if(s!=rpcToken){
-				await session.Send.Error(403);
-				return;
-			}
+		var rpcToken=session.Cookies.Get("RPC_TOKEN")??session.Args.Get("RPC_TOKEN")??"";
+		if(!RegisteredServers.TryGetValue(rpcToken,out var rpcServer)){
+			await session.Send.Error(403);
+			return;
 		}
 
 		//Handle Websocket
 		if(session.WantsWebSocket(out var create)){
-			await HandleWebSocket(session,create);
+			await HandleWebSocket(rpcServer,session,create);
 			return;
 		}
 
@@ -57,22 +40,22 @@ public partial class RpcWebServer:WebBase{
 
 		if(rawUrl.StartsWith("/rpc/")||rawUrl=="/rpc"&&session.Type is RequestType.Post or RequestType.Put){
 			var s=Uri.UnescapeDataString(rawUrl.Substring("/rpc".Length));
-			await HandleWebCall(session,s);
+			await HandleWebCall(rpcServer,session,s);
 			return;
 		}
 
 
 		switch(session.Path){
 			case "/rpc.js":
-				await session.Send.File(Path.ChangeExtension(rpcJs,".js"));
+				await session.Send.File(Path.ChangeExtension(_rpcJs,".js"));
 				return;
 			case "/rpc.js.map":
-				await session.Send.File(Path.ChangeExtension(rpcJs,".js.map"));
+				await session.Send.File(Path.ChangeExtension(_rpcJs,".js.map"));
 				return;
 			case "/":
 			case "/rpc":
 			case "/rpc.html":
-				await session.Send.File(Path.ChangeExtension(rpcJs,".html"));
+				await session.Send.File(Path.ChangeExtension(_rpcJs,".html"));
 				return;
 			case var _ when session.Type is RequestType.Post or RequestType.Put:
 				await session.Send.Text("RPC_URL needs to end with /rpc e.g. ws://localhost:4590/rpc\r\n"+
@@ -138,7 +121,7 @@ public partial class RpcWebServer:WebBase{
 	}
 
 
-	internal static async Task HandleWebCall(WebSession session,string s){
+	internal static async Task HandleWebCall(RpcServer rpcServer,WebSession session,string s){
 
 		var usedBody=false;
 		var bodyRef=new ReferenceTo<Task<byte[]>?>();
@@ -155,8 +138,10 @@ public partial class RpcWebServer:WebBase{
 			                                     }
 			                                     :null;
 
+		var cancellationToken=CancellationToken.None;//TODO cancellationtoken
 
-		Task<RpcDataPrimitive>? pendingCall=null;
+
+		(string? type,string? method,RpcDataPrimitive[] args)? callArgs=null;
 
 
 		var prettyResponse=false;
@@ -213,23 +198,23 @@ public partial class RpcWebServer:WebBase{
 
 
 			try{
-				pendingCall=await Evaluate.Eval(expression,usedBody?null:postArgsProvider,true,appendArgs);
+				callArgs=await Evaluate.Eval(expression,usedBody?null:postArgsProvider,true,appendArgs);
 				break;
 			} catch(Exception e){
 				lastError=e;
 			}
 		}
-		if(pendingCall==null)
+		if(callArgs==null)
 			if(lastError!=null){
 				await session.Send
 				             .Cache(false)
 				             .Text(lastError.ToString(),500);
 				return;
-			} else pendingCall=await Evaluate.Eval(s.TrimStart('/'),usedBody?null:postArgsProvider,true,appendArgs);
+			} else callArgs=await Evaluate.Eval(s.TrimStart('/'),usedBody?null:postArgsProvider,true,appendArgs);
 
 		RpcDataPrimitive result;
 		try{
-			result=await pendingCall;
+			result=await rpcServer.CallFunctionRaw(callArgs.Value.type,callArgs.Value.method,callArgs.Value.args);
 		} catch(Exception e){
 			await session.Send
 			             .Cache(false)
@@ -352,10 +337,10 @@ public partial class RpcWebServer:WebBase{
 		}
 	}
 
-	private static async Task HandleWebSocket(WebSession session,Func<Task<WebSocket>> create){
+	private static async Task HandleWebSocket(RpcServer rpcServer,WebSession session,Func<Task<WebSocket>> create){
 		ServerConnectionWebSocket connection;
 		try{
-			connection=new ServerConnectionWebSocket(create,session.Args);
+			connection=new ServerConnectionWebSocket(rpcServer,create,session.Args);
 		} catch(Exception e){
 			await session.Send
 			             .Cache(false)

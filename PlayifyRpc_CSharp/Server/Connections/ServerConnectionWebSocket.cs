@@ -5,13 +5,14 @@ using PlayifyUtility.Utils.Extensions;
 using PlayifyUtility.Web;
 using PlayifyUtility.Web.Utils;
 
-namespace PlayifyRpc.Connections;
+namespace PlayifyRpc.Server.Connections;
 
 internal class ServerConnectionWebSocket:ServerConnection{
 	internal readonly Task<WebSocket> WebSocketTask;
 
-	public ServerConnectionWebSocket(Func<Task<WebSocket>> webSocket,NameValueCollection query)
+	internal ServerConnectionWebSocket(RpcServer server,Func<Task<WebSocket>> webSocket,NameValueCollection query)
 		:base(
+			server,
 			query.GetValues("id") is not{} ids?null:ids.SingleOrDefault()??throw new ArgumentException("Multiple 'id' parameters")
 		){
 		try{

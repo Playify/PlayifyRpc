@@ -1,15 +1,12 @@
 using System.Net;
+using System.Net.Http;
 using System.Text;
 using JetBrains.Annotations;
-using PlayifyRpc.Internal;
 using PlayifyUtility.Utils;
 using PlayifyUtility.Utils.Extensions;
 using PlayifyUtility.Web.Utils;
-#if NETFRAMEWORK
-using System.Net.Http;
-#endif
 
-namespace PlayifyRpc;
+namespace PlayifyRpc.Server;
 
 public partial class RpcWebServer{
 	private static void ConsoleThread(){
@@ -17,23 +14,43 @@ public partial class RpcWebServer{
 			var key=Console.ReadKey(true);
 
 			switch(key.Key){
-				case ConsoleKey.E:
 				case ConsoleKey.X:
 				case ConsoleKey.Q:
 					Environment.Exit(0);
 					return;
+				case ConsoleKey.E:
+					Console.WriteLine("Environments: "+RegisteredServers.Values.Select(s=>"\n\t"+s.ServerName).Join(""));
+					break;
 				case ConsoleKey.C:
-					Console.WriteLine("Connections: "+RpcServer.GetAllConnections().Select(s=>"\n\t"+s).Join(""));
+					Console.WriteLine("Connections: "+RegisteredServers.Values
+					                                                   .OrderBy(s=>s.ServerName)
+					                                                   .Select(s=>"\n\t"+s.ServerName+
+					                                                              s.ServerRpc
+					                                                               .GetAllConnections()
+					                                                               .Select(c=>"\n\t\t"+c)
+					                                                               .ConcatString()).ConcatString());
 					break;
 				case ConsoleKey.T:
-					Console.WriteLine("Types: "+RpcServer.GetAllTypes().Select(s=>"\n\t"+s).Join(""));
+					Console.WriteLine("Types: "+RegisteredServers.Values
+					                                             .OrderBy(s=>s.ServerName)
+					                                             .Select(s=>"\n\t"+s.ServerName+
+					                                                        s.ServerRpc
+					                                                         .GetAllTypes()
+					                                                         .Select(t=>"\n\t\t"+t)
+					                                                         .ConcatString()).ConcatString());
 					break;
 				case ConsoleKey.R:
-					Console.WriteLine("Registrations: "+RpcServer.GetRegistrations()
-					                                             .OrderBy(p=>p.Key)
-					                                             .Select(pair=>"\n\t"+pair.Key+":"+pair.Value
-					                                                                                   .OrderBy(s=>s)
-					                                                                                   .Select(s=>"\n\t\t\""+s+"\"").Join("")).Join(""));
+					Console.WriteLine("Registrations: "+RegisteredServers.Values
+					                                                     .OrderBy(s=>s.ServerName)
+					                                                     .Select(s=>"\n\t"+s.ServerName+
+					                                                                s.ServerRpc
+					                                                                 .GetRegistrations()
+					                                                                 .OrderBy(p=>p.Key)
+					                                                                 .Select(p=>
+						                                                                 "\n\t\t"+p.Key+":"+p.Value
+						                                                                                     .OrderBy(t=>t)
+						                                                                                     .Select(t=>"\n\t\t\t"+t))
+					                                                                 .ConcatString()).ConcatString());
 					break;
 				case ConsoleKey.Enter:
 				case ConsoleKey.Spacebar:
@@ -41,7 +58,8 @@ public partial class RpcWebServer{
 					break;
 				default:
 					Console.WriteLine("Commands:"+
-					                  "\n\tE/X/Q : exit"+
+					                  "\n\t  X/Q : exit"+
+					                  "\n\t    E : list environments"+
 					                  "\n\t    C : list connections"+
 					                  "\n\t    T : list types"+
 					                  "\n\t    R : list registrations");
@@ -88,7 +106,7 @@ public partial class RpcWebServer{
 			Content=new StringContent(call,Encoding.UTF8,"text/plain"),
 		});
 		var result=await response.Content.ReadAsStringAsync();
-		if(!response.IsSuccessStatusCode&&result=="") result="Error "+((int)response.StatusCode)+": "+response.ReasonPhrase;
+		if(!response.IsSuccessStatusCode&&result=="") result=$"Error {(int)response.StatusCode}: {response.ReasonPhrase}";
 		return (response.IsSuccessStatusCode,result);
 	}
 
@@ -119,8 +137,8 @@ public partial class RpcWebServer{
 		var setToken=false;
 		var url=Environment.GetEnvironmentVariable("RPC_URL");
 		var token=Environment.GetEnvironmentVariable("RPC_TOKEN");
-		var js="rpc.js";
 		var listen=new List<IPEndPoint>();
+		var envs=new List<(string name,string token)>();
 		var calls=new List<string>();
 		bool? pretty=true;
 		var cli=false;
@@ -150,7 +168,7 @@ public partial class RpcWebServer{
 					case "-j":
 					case "--js":
 						if(i+1==args.Length) throw new CloseException("--js requires a file path");
-						js=args[++i];
+						_rpcJs=args[++i];
 						break;
 					case "-h":
 					case "--help":
@@ -171,6 +189,16 @@ public partial class RpcWebServer{
 								var s=>throw new CloseException($"Invalid IP or Port: \"{s}\""),
 							});
 						break;
+					case "-e":
+					case "--env":{
+						if(i+1==args.Length) throw new CloseException("--env requires a name and a token e.g. --env main=MyToken");
+						if(args[++i].SliceAt('=') is not var (envName,envToken))
+							throw new CloseException("--env requires \"<name>=<token>\", or without security \"<name>=\"");
+						if(envs.FirstOrNull(p=>p.token==envToken)?.name is{} name)
+							throw new CloseException($"--env \"{name}\" and \"{envName}\" can not have the same token");
+						envs.Add((envName,envToken));
+						break;
+					}
 					case "-f":
 					case "--format":
 						const string options="pretty/compact/void";
@@ -215,7 +243,7 @@ public partial class RpcWebServer{
 			}
 			if(listen.Count==0&&calls.Count==0&&!cli) throw new CloseException("");
 
-			if(!setToken&&token==null) Rpc.Logger.Warning("RPC_TOKEN is not defined, connections will not be secure");
+			if(!setToken&&token==null) Rpc.Logger.Warning("RPC_TOKEN is not defined, connections will not be secure");//TODO
 
 			if(listen.Count!=0&&!cli) RunConsoleThread();
 			if(calls.Count!=0&&url==null) throw new CloseException("RPC_URL is not defined, cannot call remote function"+(calls.Count==0?"":"s"));
@@ -227,12 +255,22 @@ public partial class RpcWebServer{
 			else await Console.Error.WriteLineAsync(e.Message);
 			return;
 		}
+		
+		var serverByName=new Dictionary<string,RpcServer>();
+		const string defaultEnvName="RPC_SERVER";
+
+		if(envs.Count!=0)
+			foreach(var (envName,envToken) in envs)
+				RegisteredServers[envToken]=serverByName.GetValueOrDefault(envName)??(serverByName[envName]=new RpcServer(envName));
+		else RegisteredServers[token??""]=serverByName.GetValueOrDefault(defaultEnvName)??(serverByName[defaultEnvName]=new RpcServer(defaultEnvName));
+		
+		
 
 		await Task.WhenAll(EnumerableUtils.Concat(
 			listen.Select(async ep=>{
 				try{
 					Rpc.Logger.Info("Listening on "+ep);
-					await RunWebServer(ep,js,token);
+					await RunWebServer(ep);
 				} catch(Exception e){
 					Rpc.Logger.Critical(e);
 					Environment.Exit(-1);
@@ -257,6 +295,10 @@ public partial class RpcWebServer{
 			//Read in line from either the cli-params or from console
 			foreach(var call in calls.Concat(EnumerableUtils.SelectForever(Console.ReadLine))){
 				if(call==null) return;
+				if(call=="connect"){
+					Rpc.WaitUntilConnectedOnce.Wait();
+					continue;
+				}
 				if(call.TryRemoveFromStartOf("name=",out var newName)){
 					Rpc.SetName(newName);
 					logger.Info($"Name changed to \"{Rpc.PrettyName}\"");

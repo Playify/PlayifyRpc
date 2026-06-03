@@ -16,10 +16,12 @@ public sealed class FunctionCallContext{
 
 	public readonly string? Type;
 	public readonly string? Method;
+	public readonly RpcDataPrimitive[]? Args;
 
 	internal FunctionCallContext(string? type,string? method,RpcDataPrimitive[]? args,MessageFunc send,TaskCompletionSource<RpcDataPrimitive> tcs,Func<Task<string>> caller){
 		Type=type;
 		Method=method;
+		Args=args;
 		_send=send;
 		_tcs=tcs;
 		_caller=caller;

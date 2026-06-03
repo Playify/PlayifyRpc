@@ -4,6 +4,7 @@ using PlayifyRpc.Internal.Data;
 using PlayifyRpc.Types.Exceptions;
 using PlayifyRpc.Types.Functions;
 using PlayifyUtility.Streams.Data;
+using PlayifyUtility.Utils.Extensions;
 
 namespace PlayifyRpc.Types.Invokers;
 
@@ -28,11 +29,8 @@ public abstract partial class Invoker{
 	}
 
 	internal static PendingCall<RpcDataPrimitive> CallFunctionRaw(string? type,string? method,RpcDataPrimitive[] args){
-		if(type!=null&&RegisteredTypes.Registered.GetValueOrDefault(type) is{} local){
-			ListenAllCalls.Broadcast(type,method,args);
-			var pending=CallLocal(ctx=>local.Invoke(type,method,args,ctx),type,method,args);
-			return pending;
-		}
+		if(type!=null&&RegisteredTypes.Registered.GetValueOrDefault(type) is{} local)
+			return CallLocal(local.Invoke,type,method,args);
 
 		var rawData=new PendingCallRawData(type,method,args);
 
@@ -79,7 +77,8 @@ public abstract partial class Invoker{
 			connection.SendRaw(msg);
 		};
 
-		connection.SendCall(callId,rawData,buff);
+		connection._activeRequests.TryAdd(callId,rawData);
+		connection.SendRaw(buff).Catch(rawData.Reject);
 
 		return call;
 	}
@@ -96,7 +95,7 @@ public abstract partial class Invoker{
 	internal static PendingCall<RpcDataPrimitive> CallLocal<T>(Func<FunctionCallContext,T> a)
 		=>CallLocal(ctx=>RpcInvoker.ObjectToTask(a(ctx),null,RpcInvoker.GetVoidTaskDepth(typeof(T))),null,null,null);
 
-	private static PendingCall<RpcDataPrimitive> CallLocal(Func<FunctionCallContext,Task<RpcDataPrimitive>> a,string? type,string? method,RpcDataPrimitive[]? args){
+	internal static PendingCall<RpcDataPrimitive> CallLocal(Func<FunctionCallContext,Task<RpcDataPrimitive>> a,string? type,string? method,RpcDataPrimitive[]? args){
 		var rawData=new PendingCallRawData(type,method,args);
 		var context=new FunctionCallContext(type,
 			method,
@@ -111,16 +110,16 @@ public abstract partial class Invoker{
 		rawData.CancelFunc=()=>context.CancelSelf();
 
 
-		var task=RunAndAwait(a,context,type,method,args);
+		var task=RunAndAwait(a,context);
 		TaskToCall(task,rawData);
 		return new PendingCall<RpcDataPrimitive>(rawData,null);
 	}
 
-	internal static async Task<RpcDataPrimitive> RunAndAwait(Func<FunctionCallContext,Task<RpcDataPrimitive>> a,FunctionCallContext ctx,string? type,string? method,RpcDataPrimitive[]? args){
+	internal static async Task<RpcDataPrimitive> RunAndAwait(Func<FunctionCallContext,Task<RpcDataPrimitive>> a,FunctionCallContext ctx){
 		try{
 			return await Task.Run(()=>a(ctx)).ConfigureAwait(false);
 		} catch(Exception e){
-			throw RpcException.WrapAndFreeze(e).Append(type,method,args);
+			throw RpcException.WrapAndFreeze(e).Append(ctx);
 		}
 	}
 
