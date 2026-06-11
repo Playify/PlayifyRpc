@@ -77,7 +77,7 @@ public abstract partial class Invoker{
 			connection.SendRaw(msg);
 		};
 
-		connection._activeRequests.TryAdd(callId,rawData);
+		connection.AddRequest(callId,rawData);
 		connection.SendRaw(buff).Catch(rawData.Reject);
 
 		return call;

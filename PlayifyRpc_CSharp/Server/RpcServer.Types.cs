@@ -81,4 +81,11 @@ internal partial class RpcServer{
 			}
 		}
 	}
+
+	public void Statistics(Action<string,int> values){
+		values("callId_server",_nextId);
+		values("types_server",ServerTypes.Count);
+		values("activeRequests_server",ActiveRequests.Count);
+		values("activeExecutions_server",CurrentlyExecuting.Count);
+	}
 }

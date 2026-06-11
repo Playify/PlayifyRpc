@@ -13,7 +13,8 @@ namespace PlayifyRpc.Server;
 
 [PublicAPI]
 internal class ServerRpc(RpcServer server){//Class is registered as "Rpc" from Server
-	
+	const string RpcConnectionName = "<<RPC>>";
+
 	public RpcObject? GetObjectWithFallback(params string[] types){
 		foreach(var s in types)
 			if(server.Exists(s))
@@ -52,7 +53,10 @@ internal class ServerRpc(RpcServer server){//Class is registered as "Rpc" from S
 					return (c.PrettyName,"Error:"+e);
 				}
 			}));
-		return new StringMap<string>((await task).OrderBy(t=>t.PrettyName).ToDictionary());
+		var map=new StringMap<string>{{RpcConnectionName,Rpc.Version}};
+		foreach(var (prettyName,version) in (await task).OrderBy(t=>t.PrettyName))
+			map.Add(prettyName,version);
+		return map;
 	}
 
 	public async Task<StringMap<string[]>> GetUsedVersions(){
@@ -71,25 +75,29 @@ internal class ServerRpc(RpcServer server){//Class is registered as "Rpc" from S
 			foreach(var connection in server.Connections)
 				connection.Statistics(Add,c=>referenced.Add(c));
 		Add("referenced",referenced.Count);
-		
-		Add("callId_server",server._nextId);
-		Add("types_server",server.ServerTypes.Count);
-		Add("activeRequests_server",server.ActiveRequests.Count);
-		Add("activeExecutions_server",server.CurrentlyExecuting.Count);
-		
+
+		server.Statistics(Add);
+
 		var exec=ServerConnection.MessageToExecutorCount;
 		var send=ServerConnection.MessageToSenderCount;
 		Add("messages",exec+send);
 		Add("messagesToExecutor",exec);
 		Add("messagesToSender",send);
 		return result;
-		
+
 		void Add(string property,int count)=>result[property]=result.TryGetValue(property,out var already)?already+count:count;
 	}
 
 	public StringMap<string[]> GetRegistrations(bool includeHidden=false){
 		lock(server.Connections){
-			var map=new StringMap<string[]>();
+			var map=new StringMap<string[]>{
+				{
+					RpcConnectionName,(includeHidden
+						    ?server.ServerTypes.Keys
+						    :server.ServerTypes.Keys.Where(t=>!t.StartsWith("$")))
+					   .OrderBy(s=>s).ToArray()
+				},
+			};
 			foreach(var c in server
 			                 .Connections
 			                 .OrderBy(c=>c.PrettyName))
@@ -102,6 +110,8 @@ internal class ServerRpc(RpcServer server){//Class is registered as "Rpc" from S
 			return map;
 		}
 	}
+
+	public string GetEnvName()=>server.ServerName;
 
 	#region Clones from Rpc class
 	public Task<RpcDataPrimitive> CallFunction(FunctionCallContext ctx,string type,string method,params RpcDataPrimitive[] args){
@@ -133,6 +143,7 @@ internal class ServerRpc(RpcServer server){//Class is registered as "Rpc" from S
 	public static object? Return(object? o)=>o;
 	public static object?[] ReturnArguments(params object?[] o)=>o;
 	public static void Throw(string? msg=null)=>throw new Exception(msg);
+
 	public static async Task MsgRespond(FunctionCallContext ctx){
 		await foreach(var primitives in ctx)
 			ctx.SendMessageRaw(primitives);

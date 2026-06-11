@@ -57,12 +57,11 @@ internal abstract class ClientConnection:AnyConnection,IAsyncDisposable{
 	}
 	#endregion
 
-	internal readonly ConcurrentDictionary<int,PendingCallRawData> _activeRequests=new();
+	private readonly ConcurrentDictionary<int,PendingCallRawData> _activeRequests=new();
 	private readonly ConcurrentDictionary<int,FunctionCallContext> _currentlyExecuting=new();
 
-	protected override void RespondedToCallId(int callId){
-		_currentlyExecuting.TryRemove(callId,out _);
-	}
+	protected override void RespondedToCallId(int callId)=>_currentlyExecuting.TryRemove(callId,out _);
+	internal void AddRequest(int callId,PendingCallRawData rawData)=>_activeRequests.TryAdd(callId,rawData);
 
 	protected async Task Receive(DataInputBuff data){
 		var packetType=(PacketType)data.ReadByte();

@@ -15,13 +15,13 @@ namespace PlayifyRpc.Server.Connections;
 
 internal abstract class ServerConnection:AnyConnection,IAsyncDisposable{
 	internal readonly RpcServer Server;
-	internal readonly ConcurrentDictionary<int,(ServerConnection? respondTo,int respondId)> _activeRequests=new();
+	private readonly ConcurrentDictionary<int,(ServerConnection? respondTo,int respondId)> _activeRequests=new();
 	private readonly ConcurrentDictionary<int,(ServerConnection? respondFrom,int respondId)> _currentlyExecuting=new();
 	internal readonly HashSet<string> Types=[];
 	internal static int MessageToExecutorCount;
 	internal static int MessageToSenderCount;
 	private readonly ServerInvoker _invoker;
-	internal int _nextId;
+	private int _nextId;
 
 	public Logger Logger{get;private set;}
 
@@ -274,9 +274,8 @@ internal abstract class ServerConnection:AnyConnection,IAsyncDisposable{
 				()=>Task.FromResult(PrettyName)
 			);
 
-			var serverCallId=Interlocked.Increment(ref Server._nextId);
+			var serverCallId=Server.CallServer(context);
 			_currentlyExecuting.TryAdd(callId,(null,serverCallId));
-			Server.CurrentlyExecuting.TryAdd(serverCallId,context);
 
 			try{
 				var result=await Invoker.RunAndAwait(invoker.Invoke,context);
@@ -289,6 +288,12 @@ internal abstract class ServerConnection:AnyConnection,IAsyncDisposable{
 		} catch(Exception e){
 			await Reject(callId,new RpcDataException($"Error reading binary stream ({nameof(CallServer)})",e));
 		}
+	}
+
+	internal Action<int> CallFromServer(out int callId){
+		callId=Interlocked.Increment(ref _nextId);
+		var callIdCopy=callId;
+		return serverCallId=>_activeRequests.TryAdd(callIdCopy,(null,serverCallId));
 	}
 	#endregion
 

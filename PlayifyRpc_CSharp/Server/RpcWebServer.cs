@@ -24,7 +24,8 @@ public partial class RpcWebServer:WebBase{
 	protected override async Task HandleRequest(WebSession session){
 		//Handle token
 		var rpcToken=session.Cookies.Get("RPC_TOKEN")??session.Args.Get("RPC_TOKEN")??"";
-		if(!RegisteredServers.TryGetValue(rpcToken,out var rpcServer)){
+		if(!RegisteredServers.TryGetValue(rpcToken,out var rpcServer)
+		   &&!RegisteredServers.TryGetValue("",out rpcServer)){//fallback to insecure
 			await session.Send.Error(403);
 			return;
 		}

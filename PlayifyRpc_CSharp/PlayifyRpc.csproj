@@ -15,7 +15,7 @@
 		<RepositoryUrl>https://github.com/Playify/PlayifyRpc_CSharp</RepositoryUrl>
 		<RepositoryType>GitHub</RepositoryType>
 		<Authors>Playify</Authors>
-		<Version>1.9.6</Version>
+		<Version>1.9.7</Version>
 
 		<IncludeSymbols>true</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -117,6 +117,12 @@
 		</Compile>
 		<Compile Update="Server\RpcServer.CallFunction.cs">
 		  <DependentUpon>RpcServer.cs</DependentUpon>
+		</Compile>
+		<Compile Update="Server\RpcWebServer.Console.cs">
+		  <DependentUpon>RpcWebServer.cs</DependentUpon>
+		</Compile>
+		<Compile Update="Server\RpcWebServer.MimeTypes.cs">
+		  <DependentUpon>RpcWebServer.cs</DependentUpon>
 		</Compile>
 	</ItemGroup>
 

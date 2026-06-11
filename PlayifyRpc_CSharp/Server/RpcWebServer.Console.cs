@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using JetBrains.Annotations;
+using PlayifyRpc.Types.Invokers;
 using PlayifyUtility.Utils;
 using PlayifyUtility.Utils.Extensions;
 using PlayifyUtility.Web.Utils;
@@ -49,8 +50,10 @@ public partial class RpcWebServer{
 					                                                                 .Select(p=>
 						                                                                 "\n\t\t"+p.Key+":"+p.Value
 						                                                                                     .OrderBy(t=>t)
-						                                                                                     .Select(t=>"\n\t\t\t"+t))
-					                                                                 .ConcatString()).ConcatString());
+						                                                                                     .Select(t=>"\n\t\t\t"+t)
+						                                                                                     .ConcatString())
+					                                                                 .ConcatString())
+					                                                     .ConcatString());
 					break;
 				case ConsoleKey.Enter:
 				case ConsoleKey.Spacebar:
@@ -125,6 +128,7 @@ public partial class RpcWebServer{
 	                                Listen:
 	                                  -l | --listen <port/ip>               | Run as server others can connect to (default: 4590)
 	                                  -j | --js <path>                      | rpc.js file, that is used when listening for web requests
+	                                  -e | --env <name>=[token]             | Can be used for multiple running environments at the same time
 	                                Call:
 	                                  -u | --url <url>          env:RPC_URL | Connection url, e.g. ws://localhost:4590/rpc
 	                                  -f | --format <pretty|compact|void>   | Configure formatting of the result (default: pretty)
@@ -142,6 +146,7 @@ public partial class RpcWebServer{
 		var calls=new List<string>();
 		bool? pretty=true;
 		var cli=false;
+		string? master=null;
 
 		try{
 			for(var i=0;i<args.Length;i++){
@@ -199,6 +204,13 @@ public partial class RpcWebServer{
 						envs.Add((envName,envToken));
 						break;
 					}
+					case "--master":{
+						if(i+1==args.Length) throw new CloseException("--env requires an environment");
+						master=args[++i];
+						if(envs.All(e=>e.name!=master))
+							throw new CloseException("--env requires a registered environment");
+						break;
+					}
 					case "-f":
 					case "--format":
 						const string options="pretty/compact/void";
@@ -243,7 +255,7 @@ public partial class RpcWebServer{
 			}
 			if(listen.Count==0&&calls.Count==0&&!cli) throw new CloseException("");
 
-			if(!setToken&&token==null) Rpc.Logger.Warning("RPC_TOKEN is not defined, connections will not be secure");//TODO
+			if(!setToken&&token==null&&envs.Count==0) Rpc.Logger.Warning("RPC_TOKEN is not defined, connections will not be secure");
 
 			if(listen.Count!=0&&!cli) RunConsoleThread();
 			if(calls.Count!=0&&url==null) throw new CloseException("RPC_URL is not defined, cannot call remote function"+(calls.Count==0?"":"s"));
@@ -263,6 +275,12 @@ public partial class RpcWebServer{
 			foreach(var (envName,envToken) in envs)
 				RegisteredServers[envToken]=serverByName.GetValueOrDefault(envName)??(serverByName[envName]=new RpcServer(envName));
 		else RegisteredServers[token??""]=serverByName.GetValueOrDefault(defaultEnvName)??(serverByName[defaultEnvName]=new RpcServer(defaultEnvName));
+
+		if(master!=null){
+			var masterServer=RegisteredServers.Values.First(s=>s.ServerName==master);
+			foreach(var (_,server) in RegisteredServers)
+				masterServer.Register("Rpc_"+server.ServerName,new TypeInvoker(server.ServerRpc));
+		}
 		
 		
 

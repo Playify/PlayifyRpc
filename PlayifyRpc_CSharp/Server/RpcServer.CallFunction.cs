@@ -12,7 +12,7 @@ namespace PlayifyRpc.Server;
 internal partial class RpcServer{
 	internal readonly ConcurrentDictionary<int,PendingCallRawData> ActiveRequests=[];
 	internal readonly ConcurrentDictionary<int,FunctionCallContext> CurrentlyExecuting=[];
-	internal int _nextId;
+	private int _nextId;
 
 	internal PendingCall<T> CallFunction<T>(string? type,string? method,params object?[] args){
 		if(args.Any(o=>o is FunctionCallContext)){
@@ -47,10 +47,9 @@ internal partial class RpcServer{
 		}
 
 		var buff=new DataOutputBuff();
-		int callId;
+		var action=connection.CallFromServer(out var callId);
 		try{
 			buff.WriteByte((byte)PacketType.FunctionCall);
-			callId=Interlocked.Increment(ref connection._nextId);
 			buff.WriteLength(callId);
 			buff.WriteString(type);
 			buff.WriteString(method);
@@ -83,10 +82,15 @@ internal partial class RpcServer{
 
 		var serverCallId=Interlocked.Increment(ref _nextId);
 		ActiveRequests.TryAdd(serverCallId,rawData);
-		connection._activeRequests.TryAdd(callId,(null,serverCallId));
+		action(serverCallId);
 		connection.SendRaw(buff).Catch(rawData.Reject);
 
 		return call;
 	}
 
+	internal int CallServer(FunctionCallContext ctx){
+		var serverCallId=Interlocked.Increment(ref _nextId);
+		CurrentlyExecuting.TryAdd(serverCallId,ctx);
+		return serverCallId;
+	}
 }
