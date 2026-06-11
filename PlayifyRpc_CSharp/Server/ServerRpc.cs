@@ -133,6 +133,10 @@ internal class ServerRpc(RpcServer server){//Class is registered as "Rpc" from S
 	public static object? Return(object? o)=>o;
 	public static object?[] ReturnArguments(params object?[] o)=>o;
 	public static void Throw(string? msg=null)=>throw new Exception(msg);
+	public static async Task MsgRespond(FunctionCallContext ctx){
+		await foreach(var primitives in ctx)
+			ctx.SendMessageRaw(primitives);
+	}
 	#endregion
 
 	#region Logging

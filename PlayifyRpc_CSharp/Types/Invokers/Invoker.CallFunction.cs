@@ -17,7 +17,7 @@ public abstract partial class Invoker{
 	internal static PendingCall CallFunction(string? type,string? method,params object?[] args){
 		if(args.Any(o=>o is FunctionCallContext)){
 			var call=CallFunction(type,method,args.Where(o=>o is not FunctionCallContext).ToArray());
-			foreach(var context in args.OfType<FunctionCallContext>()) call.AsForwarded(context);
+			foreach(var context in args.OfType<FunctionCallContext>()) call.Pipe(context);
 			return call;
 		}
 

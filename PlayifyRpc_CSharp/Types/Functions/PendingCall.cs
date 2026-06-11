@@ -47,7 +47,7 @@ public class PendingCall:IAsyncEnumerable<RpcDataPrimitive[]>{
 		return this;
 	}
 
-	public PendingCall AsForwarded(FunctionCallContext ctx){
+	public PendingCall Pipe(FunctionCallContext ctx){
 		WithCancellation(ctx.CancellationToken);
 		_=AddMessageListenerRaw(msg=>ctx.SendMessageRaw(msg));
 		_=ctx.AddMessageListenerRaw(msg=>SendMessageRaw(msg));
