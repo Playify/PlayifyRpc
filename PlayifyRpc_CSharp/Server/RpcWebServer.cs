@@ -5,6 +5,7 @@ using PlayifyRpc.Internal.Data;
 using PlayifyRpc.Server.Connections;
 using PlayifyRpc.Types.Data.Objects;
 using PlayifyUtility.HelperClasses;
+using PlayifyUtility.Utils;
 using PlayifyUtility.Utils.Extensions;
 using PlayifyUtility.Web;
 using PlayifyUtility.Web.Multipart;
@@ -75,6 +76,7 @@ public partial class RpcWebServer:WebBase{
 		Download,
 		Http,
 		Serve,
+		Background,
 	}
 
 	private enum BodyType{
@@ -169,8 +171,9 @@ public partial class RpcWebServer:WebBase{
 			if(slashPos!=s.Length){
 				var optionsSuccessful=true;
 				foreach(var option in s.Substring(slashPos+1).Split('/'))
-					if(option==""){
-					} else if(option.Equals("void",StringComparison.OrdinalIgnoreCase)) responseType=(ResponseType.Void,null);
+					if(option=="") FunctionUtils.Ignore(option);
+					else if(option.Equals("void",StringComparison.OrdinalIgnoreCase)) responseType=(ResponseType.Void,null);
+					else if(option.Equals("background",StringComparison.OrdinalIgnoreCase)) responseType=(ResponseType.Background,null);
 					else if(option.Equals("pretty",StringComparison.OrdinalIgnoreCase)) prettyResponse=true;
 					else if(option.Equals("headers",StringComparison.OrdinalIgnoreCase)) appendArgs.Add(headersPrimitive??=RpcDataPrimitive.From(session.Headers));
 					else if(option.Equals("cookies",StringComparison.OrdinalIgnoreCase)) appendArgs.Add(cookiesPrimitive??=RpcDataPrimitive.From(session.Cookies));
@@ -215,7 +218,9 @@ public partial class RpcWebServer:WebBase{
 
 		RpcDataPrimitive result;
 		try{
-			result=await rpcServer.CallFunctionRaw(callArgs.Value.type,callArgs.Value.method,callArgs.Value.args);
+			var pendingCall=rpcServer.CallFunctionRaw(callArgs.Value.type,callArgs.Value.method,callArgs.Value.args);
+			if(responseType.type==ResponseType.Background) result=RpcDataPrimitive.From(null);
+			else result=await pendingCall;
 		} catch(Exception e){
 			await session.Send
 			             .Cache(false)
@@ -238,6 +243,7 @@ public partial class RpcWebServer:WebBase{
 				             .Cache(false)
 				             .Json(s);
 				return;
+			case ResponseType.Background:
 			case ResponseType.Void:
 				await session.Send.NoContent();
 				return;

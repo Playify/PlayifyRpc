@@ -81,7 +81,14 @@ public partial class RpcWebServer{
 		=>CallDirectly(call,Environment.GetEnvironmentVariable("RPC_URL")??throw new ArgumentException("Environment variable RPC_URL is not defined"),Environment.GetEnvironmentVariable("RPC_TOKEN"),pretty);
 
 	[PublicAPI]
-	public static async Task<(bool success,string result)> CallDirectly(string call,string url,string? token,bool? pretty=true){
+	public static Task<(bool success,string result)> CallDirectly(string call,string url,string? token,bool? pretty=true)
+		=>CallDirectly(call,url,token,pretty switch{
+			true=>FormatOption.Pretty,
+			false=>FormatOption.Compact,
+			null=>FormatOption.Void,
+		});
+
+	private static async Task<(bool success,string result)> CallDirectly(string call,string url,string? token,FormatOption format){
 		UriBuilder builder;
 		try{
 			builder=new UriBuilder(url);
@@ -99,8 +106,13 @@ public partial class RpcWebServer{
 			};
 			builder=new UriBuilder("http",endPoint.Address.ToString(),endPoint.Port,"/rpc");
 		}
-		if(pretty is not{} prettyActual) builder.Path+="/void";
-		else if(prettyActual) builder.Path+="/pretty";
+		builder.Path+=format switch{
+			FormatOption.Pretty=>"/pretty",
+			FormatOption.Compact=>"",
+			FormatOption.Void=>"/void",
+			FormatOption.Background=>"/background",
+			_=>"",
+		};
 
 		var response=await HttpClient.SendAsync(new HttpRequestMessage(HttpMethod.Post,builder.Uri){
 			Headers={
@@ -122,20 +134,26 @@ public partial class RpcWebServer{
 	                                ./rpc.sh help
 	                              Flags:
 	                                General:
-	                                  -h | --help                           | Shows this help text
-	                                  -s | --secure <token>   env:RPC_TOKEN | Secure connection with a token
-	                                  -i | --insecure                       | Insecure mode without warning
+	                                  -h | --help                                      | Shows this help text
+	                                  -s | --secure <token>              env:RPC_TOKEN | Secure connection with a token
+	                                  -i | --insecure                                  | Insecure mode without warning
 	                                Listen:
-	                                  -l | --listen <port/ip>               | Run as server others can connect to (default: 4590)
-	                                  -j | --js <path>                      | rpc.js file, that is used when listening for web requests
-	                                  -e | --env <name>=[token]             | Can be used for multiple running environments at the same time
+	                                  -l | --listen <port/ip>                          | Run as server others can connect to (default: 4590)
+	                                  -j | --js <path>                                 | rpc.js file, that is used when listening for web requests
+	                                  -e | --env <name>=[token]                        | Can be used for multiple running environments at the same time
 	                                Call:
-	                                  -u | --url <url>          env:RPC_URL | Connection url, e.g. ws://localhost:4590/rpc
-	                                  -f | --format <pretty|compact|void>   | Configure formatting of the result (default: pretty)
-	                                  -c | --call <call>                    | Call remote function
-	                                  -- | call <rest...>                   | Call remote function (joins all remaining arguments)
+	                                  -u | --url <url>                     env:RPC_URL | Connection url, e.g. ws://localhost:4590/rpc
+	                                  -f | --format <pretty|compact|void|background>   | Configure formatting of the result (default: pretty)
+	                                  -c | --call <call>                               | Call remote function
+	                                  -- | call <rest...>                              | Call remote function (joins all remaining arguments)
 	                              """;
 	private const int DefaultPort=4590;
+	private enum FormatOption{
+		Pretty,
+		Compact,
+		Void,
+		Background,
+	}
 
 	internal static async Task Main(string[] args){
 		var setToken=false;
@@ -144,7 +162,7 @@ public partial class RpcWebServer{
 		var listen=new List<IPEndPoint>();
 		var envs=new List<(string name,string token)>();
 		var calls=new List<string>();
-		bool? pretty=true;
+		var format=FormatOption.Pretty;
 		var cli=false;
 		string? master=null;
 
@@ -213,12 +231,13 @@ public partial class RpcWebServer{
 					}
 					case "-f":
 					case "--format":
-						const string options="pretty/compact/void";
+						const string options="pretty/compact/void/background";
 						if(i+1==args.Length) throw new CloseException($"--format requires one of {options}");
-						pretty=args[++i].ToLowerInvariant() switch{
-							"pretty"=>true,
-							"compact"=>false,
-							"void"=>null,
+						format=args[++i].ToLowerInvariant() switch{
+							"pretty"=>FormatOption.Pretty,
+							"compact"=>FormatOption.Compact,
+							"void"=>FormatOption.Void,
+							"background"=>FormatOption.Background,
 							var s=>throw new CloseException($"Invalid value: {s}, nees to be one of {options}"),
 						};
 						break;
@@ -294,9 +313,9 @@ public partial class RpcWebServer{
 					Environment.Exit(-1);
 				}
 			}),
-			cli?[RunCli(calls,url!,token,pretty)]:calls.Select(async call=>{
+			cli?[RunCli(calls,url!,token,format)]:calls.Select(async call=>{
 				try{
-					var (success,result)=await CallDirectly(call,url!,token,pretty);
+					var (success,result)=await CallDirectly(call,url!,token,format);
 					await (success?Console.Out:Console.Error).WriteLineAsync(result);
 				} catch(Exception e){
 					await Console.Error.WriteLineAsync(e.ToString());
@@ -305,7 +324,7 @@ public partial class RpcWebServer{
 		));
 	}
 
-	private static Task RunCli(IEnumerable<string> calls,string url,string? token,bool? pretty){
+	private static Task RunCli(IEnumerable<string> calls,string url,string? token,FormatOption format){
 		var logger=Rpc.Logger.WithName("CLI");
 		
 		Rpc.Connect(new Uri(url),token);
@@ -334,8 +353,8 @@ public partial class RpcWebServer{
 		async void RunCommand(string call){
 			try{
 				var s=await Rpc.EvalObject(call);
-				if(pretty is{} realPretty)
-					logger.Log(s.ToString(realPretty));
+				if(format==FormatOption.Pretty) logger.Log(s.ToString(true));
+				else if(format==FormatOption.Compact) logger.Log(s.ToString(false));
 			} catch(Exception e){
 				logger.Error(e.ToString());
 			}

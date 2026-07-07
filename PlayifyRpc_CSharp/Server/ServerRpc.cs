@@ -46,7 +46,7 @@ internal class ServerRpc(RpcServer server){//Class is registered as "Rpc" from S
 		lock(server.Connections)
 			task=Task.WhenAll(server.Connections.Select(async c=>{
 				try{
-					return (c.PrettyName,await new RpcObject("$"+c.Id).GetRpcVersion());
+					return (c.PrettyName,await new RpcObject("$"+c.Id).GetRpcVersion(server));
 				} catch(RpcMetaMethodNotFoundException){
 					return (c.PrettyName,"Old Version");
 				} catch(RpcException e){
