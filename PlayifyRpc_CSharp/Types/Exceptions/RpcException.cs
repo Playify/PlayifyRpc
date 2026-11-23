@@ -34,7 +34,7 @@ public partial class RpcException:Exception{
 
 	public RpcException(string? type,string? from,string? message,string? stackTrace,Exception? cause=null):base(message){
 		Type=type??GetType().Name;
-		if((GetType().GetCustomAttribute<RpcCustomExceptionAttribute>()?.TypeTag).NotNull(out var typeTag)) Data["$type"]=typeTag;
+		if(GetType().GetCustomAttribute<RpcCustomExceptionAttribute>()?.TypeTag is{} typeTag) Data["$type"]=typeTag;
 		From=from??Rpc.PrettyName;
 
 		if(stackTrace==null) _prependOwnStack=true;

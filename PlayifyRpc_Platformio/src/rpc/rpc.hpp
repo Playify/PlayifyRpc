@@ -46,7 +46,7 @@ namespace Rpc{
 
 	extern String id;
 
-	extern const String version;
+	extern const char* version;
 
 
 	//Will be called on loop(), when returning true, the function gets removed
@@ -103,7 +103,7 @@ namespace Rpc{
 			RpcInternal::callRemoteFunction(NULL_STRING,"N",name);
 	}
 	
-	const String version=RpcInternal::getRpcVersion()+" C++";
+	const char* version=RpcInternal::getRpcVersion();
 
 	//Connection
 	void setup(const String& rpcToken,const String& host,const uint16_t port,const String& path="/rpc"){

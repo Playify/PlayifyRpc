@@ -49,7 +49,7 @@ public static class Web{
 			async ()=>Assert.That(await Request("/rpc/Rpc.Return([\"/file=test\"])/pretty",null),Is.EqualTo("[\n\t\"/file=test\"\n]"),"/file within arguments should work"),
 			async ()=>Assert.That(await Request("/rpc/Rpc.Return([\"/file=test/pretty\"])",null),Is.EqualTo("[\"/file=test/pretty\"]"),"/pretty within arguments should not trip into pretty mode"),
 			async ()=>Assert.That(await Request("/rpc/Rpc.Return(\"/file=test\")/download=test2",null),Is.EqualTo("/file=test"),"/download must work with /file as argument"),
-			async ()=>StringAssert.DoesNotStartWith(nameof(RpcDataException),await Request("/rpc/Rpc./file=test",null),"/file should also work without explicit brackets for full function calls"),
+			async ()=>Assert.That(await Request("/rpc/Rpc./file=test",null),Does.Not.StartWith(nameof(RpcDataException)),"/file should also work without explicit brackets for full function calls"),
 		];
 
 		foreach(var task in tests.Select(func=>func()).ToArray()) await task;

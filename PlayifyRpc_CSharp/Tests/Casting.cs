@@ -159,11 +159,11 @@ public class Casting{
 			},
 		};
 		var exception=Assert.Throws<RpcDataException>(()=>RpcDataPrimitive.Cast<Json>(obj))!;
-		StringAssert.Contains("index 0",exception.ToString());
-		StringAssert.Contains("property \"a\"",exception.ToString());
+        Assert.That(exception.ToString(), Does.Contain("index 0"));
+        Assert.That(exception.ToString(), Does.Contain("property \"a\""));
 
-		//If property is not found, it should appear in the stack trace
-		StringAssert.Contains("property \"A\"",Assert.Throws<RpcDataException>(()=>RpcDataPrimitive.Cast<ReducedObjectType>(new ExampleObjectType()))!.ToString());
+        //If property is not found, it should appear in the stack trace
+        Assert.That(Assert.Throws<RpcDataException>(() => RpcDataPrimitive.Cast<ReducedObjectType>(new ExampleObjectType()))!.ToString(), Does.Contain("property \"A\""));
 	});
 
 

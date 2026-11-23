@@ -107,7 +107,7 @@ public abstract partial class Invoker{
 		rawData.SendFunc=received=>{
 			if(!rawData.Finished) Task.Run(()=>context.MessageQueue.DoReceiveMessage(received));
 		};
-		rawData.CancelFunc=()=>context.CancelSelf();
+		rawData.CancelFunc=context.CancelSelf;
 
 
 		var task=RunAndAwait(a,context);

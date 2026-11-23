@@ -141,8 +141,6 @@ public partial class RpcWebServer:WebBase{
 			                                     }
 			                                     :null;
 
-		var cancellationToken=CancellationToken.None;//TODO cancellationtoken
-
 
 		(string? type,string? method,RpcDataPrimitive[] args)? callArgs=null;
 
@@ -220,7 +218,7 @@ public partial class RpcWebServer:WebBase{
 		try{
 			var pendingCall=rpcServer.CallFunctionRaw(callArgs.Value.type,callArgs.Value.method,callArgs.Value.args);
 			if(responseType.type==ResponseType.Background) result=RpcDataPrimitive.From(null);
-			else result=await pendingCall;
+			else result=await pendingCall.WithCancellation(session.CancellationToken);
 		} catch(Exception e){
 			await session.Send
 			             .Cache(false)

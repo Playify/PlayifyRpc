@@ -15,7 +15,7 @@
 		<RepositoryUrl>https://github.com/Playify/PlayifyRpc_CSharp</RepositoryUrl>
 		<RepositoryType>GitHub</RepositoryType>
 		<Authors>Playify</Authors>
-		<Version>1.9.9</Version>
+		<Version>1.9.10</Version>
 
 		<IncludeSymbols>true</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -33,7 +33,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="PlayifyUtility" Version="1.6.7" />
+		<PackageReference Include="PlayifyUtility" Version="1.6.9" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -129,7 +129,5 @@
 	<ItemGroup>
 		<!--<ProjectReference Include="PlayifyRpc.SourceGenerator\PlayifyRpc.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />-->
 		<Analyzer Include="SourceGenerator.dll" Pack="true" />
-
-		<None Include="SourceGenerator.dll" Pack="true" PackagePath="analyzers/dotnet/cs/" />
 	</ItemGroup>
 </Project>

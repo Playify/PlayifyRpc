@@ -1,6 +1,6 @@
 
 namespace RpcInternal{
-	String getRpcVersion();
+	const char* getRpcVersion();
 	
 	namespace RpcConnection{
 		std::map<int32_t,std::shared_ptr<FunctionCallContext::Shared>> currentlyExecuting;

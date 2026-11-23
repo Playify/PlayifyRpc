@@ -44,7 +44,7 @@ namespace RpcInternal{
 		template<typename... Args>
 		bool readDynamicArray(DataInput& data,Args& ... args){
 			DataInput backup=data;
-			int32_t argCount=data.readLength();
+			int argCount=data.readLength();
 			bool b=ReadAll::readAll(data,argCount,args...);
 			if(b)return true;
 			data=backup;

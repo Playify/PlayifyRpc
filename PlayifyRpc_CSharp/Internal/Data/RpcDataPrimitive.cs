@@ -137,7 +137,7 @@ public readonly partial struct RpcDataPrimitive:IEquatable<RpcDataPrimitive>{
 		return false;
 	}
 
-	public bool IsAlready(Type type,out object value)=>(_already?.FirstOrDefault(type.IsInstanceOfType)).NotNull(out value!);
+	public bool IsAlready(Type type,out object value)=>(value=_already?.FirstOrDefault(type.IsInstanceOfType)!)!=null;
 
 	public T AddAlready<T>(T value){
 		_already?.Add(value);

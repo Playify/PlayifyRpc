@@ -18,6 +18,7 @@ Using `http://127.0.0.1:4590/rpc/EXPRESSION/pretty` you can get a prettified JSO
 
 Using `http://127.0.0.1:4590/rpc/EXPRESSION/void` you don't get any response
 back ([HTTP Status Code 204](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/204)).
+Using `http://127.0.0.1:4590/rpc/EXPRESSION/background` you get a 204 back directly, without waiting for the function to finish
 
 Using `http://127.0.0.1:4590/rpc/EXPRESSION/download=test.txt` you get the response as file download<br/>
 Using `http://127.0.0.1:4590/rpc/EXPRESSION/file=test.html` you open the response directly in the browser
